@@ -2,14 +2,14 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="manifest" href="/Jastip/manifest.json"><meta name="theme-color" content="#25D366">
   <title>Wedomartani Food Jastip</title>
 </head>
 <body style="font-family:sans-serif;text-align:center;padding-top:50px;color:#333;">
   <p>⏳ Menghubungkan ke <b>Wedomartani Food Jastip</b>...</p>
   <p id="fallback" style="font-size:13px;margin-top:15px;"></p>
   <script>
-    const fallbackUrl = "https://answer-framing-subsection-laptops.trycloudflare.com";
+    const fallbackUrl = "https://thinkpad-laboratories-interventions-craft.trycloudflare.com";
     document.getElementById("fallback").innerHTML = '<a href="' + fallbackUrl + '">Klik di sini jika tidak berpindah otomatis</a>';
     fetch("https://github.com" + Date.now(), {
       headers: { "Accept": "application/vnd.github.v3+json" }
@@ -23,5 +23,5 @@
     })
     .catch(() => window.location.replace(fallbackUrl));
   </script>
-</body>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/Jastip/sw.js");}</script></body>
 </html>
