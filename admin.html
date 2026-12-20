@@ -1,6 +1,27 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+<script>
+(function(){
+  const GAS_URL = "https://script.google.com/macros/s/AKfycbwmTojU8aP2kUdclPhvUEZqedikQ2sHc8oU6XR1YbeqOdTXcsvGwQChXRBGNk_UrCyq/exec";
+  const origFetch = window.fetch;
+  window.fetch = async function(input, init) {
+    const url = typeof input === "string" ? input : (input && input.url ? input.url : "");
+    if (url.includes("/warung_sekitar.json")) return origFetch("./warung_sekitar.json?t=" + Date.now());
+    if (url.includes("/data_katalog.json") || url.includes("/api/katalog")) return origFetch("./data_katalog.json?t=" + Date.now());
+    if (url.includes("/api/orderan-jasjut-masuk")) {
+      const r = await origFetch(GAS_URL + "?action=orders&t=" + Date.now());
+      const j = await r.json();
+      const list = (j.data || []).filter(x => String(x.layanan || "").toLowerCase().includes("jasjut")).map(x => ({
+        kode: x.kode, namaPengirim: x.nama, waPengirim: x.wa, rincianProduk: x.rincian, alamatAntar: x.alamat, totalBayar: x.total, status: x.status
+      }));
+      return new Response(JSON.stringify({ status: "sukses", data: list }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return origFetch(input, init);
+  };
+})();
+</script>
+
 
 <script id="script-guard-admin-pin">
 (function() {
