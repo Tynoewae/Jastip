@@ -1,9 +1,98 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+
+<script>
+(function() {
+  const GAS_URL = "https://script.google.com/macros/s/AKfycbwmTojU8aP2kUdclPhvUEZqedikQ2sHc8oU6XR1YbeqOdTXcsvGwQChXRBGNk_UrCyq/exec";
+  const origFetch = window.fetch;
+
+  window.fetch = async function(input, init) {
+    const url = typeof input === "string" ? input : (input && input.url ? input.url : "");
+
+    // 1. Katalog Menu Statis 24 Jam
+    if (url.includes("/api/katalog")) {
+      return origFetch("./data_katalog.json");
+    }
+
+    // 2. Status Kurir selalu buka 24 jam
+    if (url.includes("/api/status-kurir")) {
+      return new Response(JSON.stringify({ sibuk: false, tutup: false, pesan: "" }), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+
+    // 3. Hybrid OTP: Wajib OTP jika Bot Termux nyala, Bypass jika Termux mati
+    if (url.includes("/api/request-otp") || url.includes("/api/verify-otp")) {
+      try {
+        const resT = await origFetch("https://raw.githubusercontent.com/Tynoewae/Jastip/main/url.json?t=" + Date.now());
+        if (resT.ok) {
+          const dataT = await resT.json();
+          if (dataT.url) {
+            const cekServer = await origFetch(dataT.url + "/api/status-kurir", { signal: AbortSignal.timeout(3500) });
+            if (cekServer.ok) {
+              const targetApi = url.includes("/api/request-otp") ? "/api/request-otp" : "/api/verify-otp";
+              return origFetch(dataT.url + targetApi, init);
+            }
+          }
+        }
+      } catch (e) {}
+      return new Response(JSON.stringify({ status: "success", ok: true, pesan: "Terverifikasi otomatis (Mode Cloud 24 Jam)" }), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+
+    // 4. Tangkap Order Jastip, Jastar, Jasjut -> kirim ke Google Sheets + WA
+    if (url.includes("/api/pesan")) {
+      const rawBody = init && init.body ? JSON.parse(init.body) : {};
+      let payload = { ...rawBody };
+
+      if (url.includes("/api/pesan-jastar")) {
+        payload.jenis = "Jastar";
+        payload.labelLayanan = `${rawBody.jenisLayanan || "Jastar"} (${rawBody.jarakKm || 0} km)`;
+        payload.rincian = `[${rawBody.jenisLayanan || "Jastar"}] ${rawBody.deskripsiBarang || "-"} | Penerima: ${rawBody.namaPenerima || "-"} (${rawBody.waPenerima || "-"}) | Bayar: ${rawBody.metodeBayar || "COD"}`;
+        payload.alamat = `Jemput: ${rawBody.alamatJemput || "-"} (${rawBody.linkMapsJemput || ""}) -> Antar: ${rawBody.alamatAntar || "-"} (${rawBody.linkMapsAntar || ""})`;
+      } else if (url.includes("/api/pesan-jasjut")) {
+        payload.jenis = "Jasjut";
+        payload.labelLayanan = `Jasjut (${rawBody.areaOngkir || "Wedomartani"})`;
+        payload.rincian = `${rawBody.rincianProduk || "-"} | Kartu Ucapan: "${rawBody.kartuUcapan || "-"}" | Jadwal: ${rawBody.jadwalKirim || "Secepatnya"} | Anonim: ${rawBody.modeAnonim ? "Ya" : "Tidak"}`;
+        payload.alamat = `Penerima: ${rawBody.namaPenerima || "-"} (${rawBody.waPenerima || "-"}) - ${rawBody.alamatAntar || "-"} ${rawBody.linkMapsAntar || ""}`;
+      } else {
+        payload.jenis = "Jastip";
+        payload.labelLayanan = `Jastip (${rawBody.areaOngkir || "Wedomartani"})`;
+        payload.rincian = rawBody.rincianKurir || rawBody.rincianPembeli || "-";
+        payload.alamat = `${rawBody.alamat || "-"} ${rawBody.linkMaps || ""}`;
+      }
+
+      const resGas = await origFetch(GAS_URL, {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      const hasil = await resGas.json();
+
+      if (hasil.status === "success" && !hasil.botTerkirim && hasil.waFallbackUrl) {
+        window.waFallbackTerakhir = hasil.waFallbackUrl;
+      }
+
+      return new Response(JSON.stringify({
+        status: hasil.status === "success" ? "sukses" : "error",
+        kodeOrder: hasil.kodeOrder || "",
+        pesan: hasil.status === "success" ? `Pesanan ${hasil.kodeOrder} berhasil dicatat!` : (hasil.message || "Gagal memproses")
+      }), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+
+    return origFetch(input, init);
+  };
+})();
+</script>
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Wedomartani Food - Jastip Kuliner Lokal</title>
+  <title>Jastip, Jastar & Jasjut - Jasa Titip, Jasa Antar, Jasa Kejutan</title>
+    <meta property="og:title" content="Jastip, Jastar & Jasjut - Jasa Titip, Jasa Antar, Jasa Kejutan">
+    <meta property="og:description" content="Bikin Tenang, Aman, Penuh Kegembiraan">
   <link rel="stylesheet" href="./leaflet.css" />
   <script src="./leaflet.js"></script>
   <style>
@@ -702,7 +791,7 @@ Es teh 3" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px
         wadah.innerHTML += `<p style="font-size:14px;font-weight:bold;color:#e53935;margin:14px 0 8px 0;">📌 ${namaKat}</p>`;
         items.forEach(m => {
           const hargaModal = m.modal || m.harga;
-          const visual = m.foto ? `<img src="${m.foto.replace(/^\//, "./")}" onerror="this.parentElement.innerText='${m.ikon}'">` : m.ikon;
+          const visual = m.foto ? `<img src="${m.foto}" onerror="this.parentElement.innerText='${m.ikon}'">` : m.ikon;
           const namaSafe = m.nama.replace(/'/g, "\\'");
           const warungSafe = m.warung.replace(/'/g, "\\'");
           const katLower = (m.kategori || "").toLowerCase();
@@ -1010,7 +1099,7 @@ Es teh 3" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px
 
     
   
-    fetch("/api/katalog").then(r => { if(!r.ok) throw new Error(); return r; }).catch(() => fetch("./data_katalog.json?t=" + Date.now()))
+    fetch("/api/katalog")
       .then(r => r.json())
       .then(d => {
         daftarWarung = (d.warung || []).filter(w => !(w.nama || "").toLowerCase().includes("jasjut"));
@@ -1695,7 +1784,7 @@ window.pastikanWaTerverifikasi = async function(rawWa) {
 <script>window.keranjangJasjut={};window.ongkirJasjutVal=0;window.areaJasjutVal="";window.bukaLayananJasjut=async function(){document.getElementById("halaman-utama-layanan").style.display="none";if(document.getElementById("halaman-jastar"))document.getElementById("halaman-jastar").style.display="none";document.getElementById("halaman-jasjut").style.display="block";document.body.classList.add("sub-page");document.body.classList.add("mode-jasjut");window.scrollTo(0,0);await muatProdukJasjut();};window.tutupLayananJasjut=function(){document.getElementById("halaman-jasjut").style.display="none";document.body.classList.remove("sub-page");document.body.classList.remove("mode-jasjut");if(typeof kembaliKeMenuUtama==="function")kembaliKeMenuUtama();else document.getElementById("halaman-utama-layanan").style.display="block";document.body.classList.remove("sub-page");};window.muatProdukJasjut=async function(){
     const box=document.getElementById("list-produk-jasjut");
     try{
-      let res=await fetch("/api/katalog?t="+Date.now()).catch(()=>({ok:false})); if(!res.ok) res=await fetch("./data_katalog.json?t="+Date.now());
+      const res=await fetch("/api/katalog?t="+Date.now());
       const data=await res.json();
       window.daftarMenuJasjut=(data.menu||[]).filter(m=>(m.warung||"").toLowerCase().includes("jasjut"));
       renderProdukJasjut();
@@ -1717,12 +1806,12 @@ window.pastikanWaTerverifikasi = async function(rawWa) {
     if(!items.length){box.style.display="block";box.innerHTML="<div style='font-size:12px;color:#888;padding:10px;text-align:center;'>Produk tidak ditemukan.</div>";return;}
     box.innerHTML=items.map(item=>{
       const idx=item._idx;
-      const src=item.foto?(item.foto.startsWith("/")?item.foto:"/"+item.foto):"";
+      const src=item.foto?(item.foto.startsWith("/")?item.foto.slice(1):item.foto):"";
       const namaEsc=(item.nama||"").replace(/"/g,"&quot;").replace(/'/g,"\x27");
       const deskEsc=(item.deskripsi||"").replace(/"/g,"&quot;").replace(/'/g,"\x27");
-      const imgSrcClean=(src||"").replace(/^\//,"./"); const imgBlock=imgSrcClean
-        ?`<div onclick="bukaZoomJasjut('${imgSrcClean}','${namaEsc}',${item.harga},'${deskEsc}')" style="width:100%;aspect-ratio:1/1;overflow:hidden;background:#fce4ec;cursor:zoom-in;position:relative;">
-            <img src="${imgSrcClean}" style="width:100%;height:100%;object-fit:cover;display:block;" loading="lazy">
+      const imgBlock=src
+        ?`<div onclick="bukaZoomJasjut('${src}','${namaEsc}',${item.harga},'${deskEsc}')" style="width:100%;aspect-ratio:1/1;overflow:hidden;background:#fce4ec;cursor:zoom-in;position:relative;">
+            <img src="${src}" style="width:100%;height:100%;object-fit:cover;display:block;" loading="lazy">
             <span style="position:absolute;bottom:5px;right:5px;background:rgba(0,0,0,0.55);color:#fff;font-size:10px;padding:2px 6px;border-radius:6px;">🔍 Zoom</span>
           </div>`
         :`<div style="width:100%;aspect-ratio:1/1;background:#fce4ec;display:flex;align-items:center;justify-content:center;font-size:42px;">${item.ikon||"🎁"}</div>`;
@@ -1784,7 +1873,7 @@ window.kirimOrderJasjut=async function(){const namaPengirim=document.getElementB
     localStorage.setItem("orderan_masuk_terakhir",JSON.stringify({jenis:"Jasjut (Buket & Kado)",ikon:"🎁",foto:fotoUtama,kode:d.kodeOrder,nama:namaPengirim+" → "+namaPenerima,total:"Rp "+(subtotalJual+window.ongkirJasjutVal).toLocaleString("id-ID"),waktu:new Date().toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}));
     if(typeof tampilkanNotifOrderMasuk==="function")tampilkanNotifOrderMasuk();
     alert(`✅ Orderan Jasjut (${d.kodeOrder}) berhasil masuk!`);
-    window.keranjangJasjut={};tutupLayananJasjut();
+    window.keranjangJasjut={};tutupLayananJasjut();if(window.waFallbackTerakhir){const u=window.waFallbackTerakhir;window.waFallbackTerakhir=null;window.location.href=u;}
   }else alert("⚠️ Gagal: "+(d.pesan||"Coba lagi."));}catch(e){alert("⚠️ Error: "+e.message);}finally{btn.disabled=false;btn.textContent="🎁 Pesan Jasjut Sekarang via WhatsApp";}};</script>
 
 <div id="modal-zoom-jasjut" onclick="this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:999999;align-items:center;justify-content:center;padding:16px;flex-direction:column;">
