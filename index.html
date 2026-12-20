@@ -702,7 +702,7 @@ Es teh 3" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px
         wadah.innerHTML += `<p style="font-size:14px;font-weight:bold;color:#e53935;margin:14px 0 8px 0;">📌 ${namaKat}</p>`;
         items.forEach(m => {
           const hargaModal = m.modal || m.harga;
-          const visual = m.foto ? `<img src="${m.foto}" onerror="this.parentElement.innerText='${m.ikon}'">` : m.ikon;
+          const visual = m.foto ? `<img src="${m.foto.replace(/^\//, "./")}" onerror="this.parentElement.innerText='${m.ikon}'">` : m.ikon;
           const namaSafe = m.nama.replace(/'/g, "\\'");
           const warungSafe = m.warung.replace(/'/g, "\\'");
           const katLower = (m.kategori || "").toLowerCase();
@@ -1720,9 +1720,9 @@ window.pastikanWaTerverifikasi = async function(rawWa) {
       const src=item.foto?(item.foto.startsWith("/")?item.foto:"/"+item.foto):"";
       const namaEsc=(item.nama||"").replace(/"/g,"&quot;").replace(/'/g,"\x27");
       const deskEsc=(item.deskripsi||"").replace(/"/g,"&quot;").replace(/'/g,"\x27");
-      const imgBlock=src
-        ?`<div onclick="bukaZoomJasjut('${src}','${namaEsc}',${item.harga},'${deskEsc}')" style="width:100%;aspect-ratio:1/1;overflow:hidden;background:#fce4ec;cursor:zoom-in;position:relative;">
-            <img src="${src}" style="width:100%;height:100%;object-fit:cover;display:block;" loading="lazy">
+      const imgSrcClean=(src||"").replace(/^\//,"./"); const imgBlock=imgSrcClean
+        ?`<div onclick="bukaZoomJasjut('${imgSrcClean}','${namaEsc}',${item.harga},'${deskEsc}')" style="width:100%;aspect-ratio:1/1;overflow:hidden;background:#fce4ec;cursor:zoom-in;position:relative;">
+            <img src="${imgSrcClean}" style="width:100%;height:100%;object-fit:cover;display:block;" loading="lazy">
             <span style="position:absolute;bottom:5px;right:5px;background:rgba(0,0,0,0.55);color:#fff;font-size:10px;padding:2px 6px;border-radius:6px;">🔍 Zoom</span>
           </div>`
         :`<div style="width:100%;aspect-ratio:1/1;background:#fce4ec;display:flex;align-items:center;justify-content:center;font-size:42px;">${item.ikon||"🎁"}</div>`;
