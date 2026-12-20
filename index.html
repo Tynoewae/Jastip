@@ -1010,7 +1010,7 @@ Es teh 3" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px
 
     
   
-    fetch("/api/katalog")
+    fetch("/api/katalog").then(r => { if(!r.ok) throw new Error(); return r; }).catch(() => fetch("./data_katalog.json?t=" + Date.now()))
       .then(r => r.json())
       .then(d => {
         daftarWarung = (d.warung || []).filter(w => !(w.nama || "").toLowerCase().includes("jasjut"));
@@ -1695,7 +1695,7 @@ window.pastikanWaTerverifikasi = async function(rawWa) {
 <script>window.keranjangJasjut={};window.ongkirJasjutVal=0;window.areaJasjutVal="";window.bukaLayananJasjut=async function(){document.getElementById("halaman-utama-layanan").style.display="none";if(document.getElementById("halaman-jastar"))document.getElementById("halaman-jastar").style.display="none";document.getElementById("halaman-jasjut").style.display="block";document.body.classList.add("sub-page");document.body.classList.add("mode-jasjut");window.scrollTo(0,0);await muatProdukJasjut();};window.tutupLayananJasjut=function(){document.getElementById("halaman-jasjut").style.display="none";document.body.classList.remove("sub-page");document.body.classList.remove("mode-jasjut");if(typeof kembaliKeMenuUtama==="function")kembaliKeMenuUtama();else document.getElementById("halaman-utama-layanan").style.display="block";document.body.classList.remove("sub-page");};window.muatProdukJasjut=async function(){
     const box=document.getElementById("list-produk-jasjut");
     try{
-      const res=await fetch("/api/katalog?t="+Date.now());
+      let res=await fetch("/api/katalog?t="+Date.now()).catch(()=>({ok:false})); if(!res.ok) res=await fetch("./data_katalog.json?t="+Date.now());
       const data=await res.json();
       window.daftarMenuJasjut=(data.menu||[]).filter(m=>(m.warung||"").toLowerCase().includes("jasjut"));
       renderProdukJasjut();
