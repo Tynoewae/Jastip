@@ -1719,6 +1719,7 @@ window.pastikanWaTerverifikasi = async function(rawWa) {
     body: JSON.stringify({ phone: clean })
   });
   const reqData = await reqRes.json();
+  if (reqData.pesan && reqData.pesan.includes("Terverifikasi otomatis")) return true;
   if (!reqData.ok) {
     alert("⚠️ " + (reqData.pesan || "Gagal meminta kode OTP."));
     return false;
