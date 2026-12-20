@@ -132,7 +132,7 @@
   </style>
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#25D366">
-<style>button[onclick*="bukaAdmin"] { display: none !important; }</style>
+
 <style>body.mode-jasjut div:has(> div > img[src*="struk-konter"]) { display: none !important; }</style>
 <style>
 body.sub-page .hero { display: none !important; }
@@ -1120,7 +1120,7 @@ Es teh 3" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px
       const pin = prompt("Masukkan PIN Admin:");
       if (pin === "1234") {
         sessionStorage.setItem("admin_ok", "1");
-        window.location.href = "/admin.html?v=" + Date.now();
+        window.location.href = "./admin.html?v=" + Date.now();
       } else if (pin !== null) {
         alert("❌ PIN Salah!");
       }
@@ -1676,7 +1676,7 @@ window.tampilkanBuktiOrder = function(kode, namaPemesan, totalCod) {
         if (typeof bukaAdmin === "function") {
           bukaAdmin();
         } else {
-          window.location.href = "/admin.html";
+          window.location.href = "./admin.html";
         }
       }
     }
