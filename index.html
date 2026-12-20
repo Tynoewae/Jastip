@@ -1862,7 +1862,7 @@ window.pastikanWaTerverifikasi = async function(rawWa) {
 
   window.ongkirJasjutVal = ongkir;
   window.areaJasjutVal = jarakKm + " km";
-  document.getElementById("jj-link-maps").value = "https://google.com" + lat2 + "," + lng2;
+  document.getElementById("jj-link-maps").value = "https://maps.google.com/?q=" + lat2 + "," + lng2;
   info.innerHTML = "✅ <b>Jarak: " + jarakKm + " km</b> • Ongkir: <b>Rp " + ongkir.toLocaleString("id-ID") + "</b><br><small style=\"color:#666;\">Titik GPS: " + lat2 + ", " + lng2 + "</small>";
   if (typeof hitungTotalJasjut === "function") hitungTotalJasjut();
 };
