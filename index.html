@@ -1,100 +1,11 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-
-<script>
-(function() {
-  const GAS_URL = "https://script.google.com/macros/s/AKfycbwmTojU8aP2kUdclPhvUEZqedikQ2sHc8oU6XR1YbeqOdTXcsvGwQChXRBGNk_UrCyq/exec";
-  const origFetch = window.fetch;
-
-  window.fetch = async function(input, init) {
-    const url = typeof input === "string" ? input : (input && input.url ? input.url : "");
-
-    // 1. Katalog Menu Statis 24 Jam
-    if (url.includes("/api/katalog")) {
-      return origFetch("./data_katalog.json");
-    }
-
-    // 2. Status Kurir selalu buka 24 jam
-    if (url.includes("/api/status-kurir")) {
-      return new Response(JSON.stringify({ sibuk: false, tutup: false, pesan: "" }), {
-        status: 200, headers: { "Content-Type": "application/json" }
-      });
-    }
-
-    // 3. Hybrid OTP: Wajib OTP jika Bot Termux nyala, Bypass jika Termux mati
-    if (url.includes("/api/request-otp") || url.includes("/api/verify-otp")) {
-      try {
-        const resT = await origFetch("https://raw.githubusercontent.com/Tynoewae/Jastip/main/url.json?t=" + Date.now());
-        if (resT.ok) {
-          const dataT = await resT.json();
-          if (dataT.url) {
-            const cekServer = await origFetch(dataT.url + "/api/status-kurir", { signal: AbortSignal.timeout(3500) });
-            if (cekServer.ok) {
-              const targetApi = url.includes("/api/request-otp") ? "/api/request-otp" : "/api/verify-otp";
-              return origFetch(dataT.url + targetApi, init);
-            }
-          }
-        }
-      } catch (e) {}
-      return new Response(JSON.stringify({ status: "success", ok: true, pesan: "Terverifikasi otomatis (Mode Cloud 24 Jam)" }), {
-        status: 200, headers: { "Content-Type": "application/json" }
-      });
-    }
-
-    // 4. Tangkap Order Jastip, Jastar, Jasjut -> kirim ke Google Sheets + WA
-    if (url.includes("/api/pesan")) {
-      const rawBody = init && init.body ? JSON.parse(init.body) : {};
-      let payload = { ...rawBody };
-
-      if (url.includes("/api/pesan-jastar")) {
-        payload.jenis = "Jastar";
-        payload.labelLayanan = `${rawBody.jenisLayanan || "Jastar"} (${rawBody.jarakKm || 0} km)`;
-        payload.rincian = `[${rawBody.jenisLayanan || "Jastar"}] ${rawBody.deskripsiBarang || "-"} | Penerima: ${rawBody.namaPenerima || "-"} (${rawBody.waPenerima || "-"}) | Bayar: ${rawBody.metodeBayar || "COD"}`;
-        payload.alamat = `Jemput: ${rawBody.alamatJemput || "-"} (${rawBody.linkMapsJemput || ""}) -> Antar: ${rawBody.alamatAntar || "-"} (${rawBody.linkMapsAntar || ""})`;
-      } else if (url.includes("/api/pesan-jasjut")) {
-        payload.jenis = "Jasjut";
-        payload.labelLayanan = `Jasjut (${rawBody.areaOngkir || "Wedomartani"})`;
-        payload.rincian = `${rawBody.rincianProduk || "-"} | Kartu Ucapan: "${rawBody.kartuUcapan || "-"}" | Jadwal: ${rawBody.jadwalKirim || "Secepatnya"} | Anonim: ${rawBody.modeAnonim ? "Ya" : "Tidak"}`;
-        payload.alamat = `Penerima: ${rawBody.namaPenerima || "-"} (${rawBody.waPenerima || "-"}) - ${rawBody.alamatAntar || "-"} ${rawBody.linkMapsAntar || ""}`;
-      } else {
-        payload.jenis = "Jastip";
-        payload.labelLayanan = `Jastip (${rawBody.areaOngkir || "Wedomartani"})`;
-        payload.rincian = rawBody.rincianKurir || rawBody.rincianPembeli || "-";
-        payload.alamat = `${rawBody.alamat || "-"} ${rawBody.linkMaps || ""}`;
-      }
-
-      const resGas = await origFetch(GAS_URL, {
-        method: "POST",
-        body: JSON.stringify(payload)
-      });
-      const hasil = await resGas.json();
-
-      if (hasil.status === "success" && !hasil.botTerkirim && hasil.waFallbackUrl) {
-        setTimeout(() => { window.location.href = hasil.waFallbackUrl; }, 800);
-      }
-
-      return new Response(JSON.stringify({
-        status: hasil.status === "success" ? "sukses" : "error",
-        kodeOrder: hasil.kodeOrder || "",
-        pesan: hasil.status === "success" ? `Pesanan ${hasil.kodeOrder} berhasil dicatat!` : (hasil.message || "Gagal memproses")
-      }), {
-        status: 200, headers: { "Content-Type": "application/json" }
-      });
-    }
-
-    return origFetch(input, init);
-  };
-})();
-</script>
-
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Jastip, Jastar & Jasjut - Jasa Titip, Jasa Antar, Jasa Kejutan</title>
-    <meta property="og:title" content="Jastip, Jastar & Jasjut - Jasa Titip, Jasa Antar, Jasa Kejutan">
-    <meta property="og:description" content="Bikin Tenang, Aman, Penuh Kegembiraan">
-  <link rel="stylesheet" href="/leaflet/leaflet.css" />
-  <script src="/leaflet/leaflet.js"></script>
+  <title>Wedomartani Food - Jastip Kuliner Lokal</title>
+  <link rel="stylesheet" href="./leaflet.css" />
+  <script src="./leaflet.js"></script>
   <style>
     * { box-sizing: border-box; }
     body { font-family: sans-serif; background: #f4f6f8; margin: 0; padding: 0 0 110px 0; color: #333; }
@@ -132,14 +43,6 @@
   </style>
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#25D366">
-  <link rel="stylesheet" href="/leaflet.css" />
-  <script src="/leaflet.js"></script>
-<style>button[onclick*="bukaAdmin"] { display: none !important; }</style>
-<style>body.mode-jasjut div:has(> div > img[src*="struk-konter"]) { display: none !important; }</style>
-<style>
-body.sub-page .hero { display: none !important; }
-body.sub-page .container { padding-top: 14px !important; }
-</style>
 </head>
 <body>
   <div class="hero">
@@ -150,21 +53,7 @@ body.sub-page .container { padding-top: 14px !important; }
   <div class="container">
     <!-- HALAMAN PILIHAN LAYANAN UTAMA -->
     <div id="halaman-utama-layanan">
-      <div id="box-notif-order-masuk" style="display:none;background:linear-gradient(135deg,#fff8e1,#fff3e0);border:1.5px solid #ffb300;border-left:5px solid #ff8f00;border-radius:12px;padding:12px;margin-bottom:14px;box-shadow:0 3px 10px rgba(255,143,0,0.12);">
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-    <span style="font-size:12px;font-weight:bold;color:#e65100;">🔔 NOTIFIKASI ORDERAN MASUK</span>
-    <span id="notif-order-badge" style="font-size:11px;background:#ff8f00;color:#fff;padding:2px 8px;border-radius:10px;font-weight:bold;">Aktif</span>
-  </div>
-  <div style="display:flex;align-items:center;gap:10px;">
-    <div id="notif-order-visual" style="width:48px;height:48px;border-radius:10px;background:#fff;border:1px solid #ffe082;display:flex;align-items:center;justify-content:center;font-size:26px;overflow:hidden;flex-shrink:0;">🛍️</div>
-    <div style="flex:1;">
-      <div id="notif-order-judul" style="font-weight:bold;font-size:13.5px;color:#222;">Orderan Masuk</div>
-      <div id="notif-order-ket" style="font-size:12px;color:#555;line-height:1.35;margin-top:2px;"></div>
-    </div>
-  </div>
-</div>
-
-<p class="section-title">Pilih Layanan yang Anda Butuhkan:</p>
+      <p class="section-title">Pilih Layanan yang Anda Butuhkan:</p>
       
       <div class="warung-card" onclick="bukaLayananJastip()" style="border-left:5px solid #e53935;">
         <div class="warung-icon" style="background:#ffebee;border-color:#ffcdd2;">🛍️</div>
@@ -176,8 +65,7 @@ body.sub-page .container { padding-top: 14px !important; }
         <div style="font-size:20px;color:#e53935;">❯</div>
       </div>
 
-      <div class="warung-card" onclick="bukaLayananJasjut()" style="border-left:5px solid #d81b60;"><div class="warung-icon" style="background:#fce4ec;border-color:#f8bbd0;">🎁</div><div class="warung-info"><h3 style="font-size:17px;">Jasjut (Jasa Kejutan)</h3><p>Kirim buket bunga, buket snack, kado ulang tahun & kejutan spesial</p><span class="warung-tag" style="background:#fce4ec;color:#ad1457;">Aktif • Buket, Kado & Kartu Ucapan</span></div><div style="font-size:20px;color:#d81b60;">❯</div></div>
-<div class="warung-card" onclick="bukaLayananJastar()" style="border-left:5px solid #1565c0;">
+      <div class="warung-card" onclick="bukaLayananJastar()" style="border-left:5px solid #1565c0;">
         <div class="warung-icon" style="background:#e3f2fd;border-color:#bbdefb;">📦</div>
         <div class="warung-info">
           <h3 style="font-size:17px;">Jastar (Jasa Antar)</h3>
@@ -188,25 +76,7 @@ body.sub-page .container { padding-top: 14px !important; }
       </div>
     </div>
 
-    <div id="halaman-jasjut" style="display:none;"><button type="button" class="btn-back" onclick="tutupLayananJasjut()">⬅️ Kembali ke Beranda</button><div class="form-box" style="border-top:4px solid #d81b60;"><h3 style="margin:0 0 4px 0;color:#ad1457;font-size:17px;">🎁🎉 Form Order Jasjut</h3><p style="font-size:12px;color:#666;margin:0 0 12px 0;">Pilih paket buket/kado atau tulis request khusus, lengkap dengan kartu ucapan.</p><label style="font-size:12px;font-weight:bold;display:block;margin-bottom:6px;color:#ad1457;">1. Pilih Paket Buket / Kado</label><div style="display:flex;gap:6px;margin-bottom:8px;">
-  <input type="text" id="jj-cari-produk" oninput="renderProdukJasjut()" placeholder="🔍 Cari buket, coklat, uang, mahar..." style="flex:1;padding:8px 10px;border:1px solid #f48fb1;border-radius:8px;font-size:12.5px;">
-  <select id="jj-filter-kat" onchange="renderProdukJasjut()" style="padding:8px;border:1px solid #f48fb1;border-radius:8px;font-size:12px;background:#fff8fa;color:#ad1457;font-weight:bold;">
-    <option value="">Semua Kategori</option>
-    <option value="Buket Bunga & Boneka">💐 Bunga & Boneka</option>
-    <option value="Buket Coklat & Snack">🍫 Coklat & Snack</option>
-    <option value="Buket Uang & Kosongan">💸 Buket Uang</option>
-    <option value="Mahar Pernikahan">💍 Mahar</option>
-  </select>
-</div>
-<div id="list-produk-jasjut" style="max-height:380px;overflow-y:auto;padding-right:2px;margin-bottom:10px;">Memuat katalog...</div><input type="text" id="jj-custom-req" placeholder="Request hadiah tambahan (Opsional)" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin-bottom:12px;box-sizing:border-box;"><label style="font-size:12px;font-weight:bold;display:block;margin-bottom:4px;color:#ad1457;">2. Data Pengirim</label><input type="text" id="jj-nama-pengirim" placeholder="Nama Anda (Pengirim) *" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin-bottom:8px;box-sizing:border-box;"><input type="text" inputmode="tel" oninput="this.value=this.value.replace(/[^0-9]/g,'')" id="jj-wa-pengirim" placeholder="No. WA Anda (08xxx) *" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin-bottom:12px;box-sizing:border-box;"><label style="font-size:12px;font-weight:bold;display:block;margin-bottom:4px;color:#ad1457;">3. Data Penerima & Ucapan</label><input type="text" id="jj-nama-penerima" placeholder="Nama Penerima Kejutan *" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin-bottom:8px;box-sizing:border-box;"><input type="text" inputmode="tel" oninput="this.value=this.value.replace(/[^0-9]/g,'')" id="jj-wa-penerima" placeholder="No. WA Penerima (opsional)" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin-bottom:8px;box-sizing:border-box;"><input type="text" id="jj-jadwal" placeholder="Jadwal Kejutan (Misal: Hari ini jam 19.30)" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin-bottom:8px;box-sizing:border-box;"><textarea id="jj-ucapan" rows="3" placeholder="💌 Tulis isi Kartu Ucapan di sini..." style="width:100%;padding:10px;border:1px solid #f48fb1;background:#fff8fa;border-radius:8px;margin-bottom:8px;box-sizing:border-box;font-family:inherit;"></textarea><label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#444;margin-bottom:12px;"><input type="checkbox" id="jj-anonim"><span>🕵️ <b>Mode Rahasia (Anonim)</b></span></label><label style="font-size:12px;font-weight:bold;display:block;margin-bottom:4px;color:#ad1457;">4. Lokasi Pengantaran</label><textarea id="jj-alamat" rows="2" placeholder="Alamat lengkap / patokan rumah penerima *" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin-bottom:8px;box-sizing:border-box;font-family:inherit;"></textarea><input type="hidden" id="jj-link-maps">
-<button type="button" onclick="bukaPetaOSMjasjut()" style="width:100%;background:#1976d2;color:#fff;border:none;padding:11px;border-radius:8px;font-weight:bold;font-size:13.5px;cursor:pointer;margin-bottom:6px;">
-  🗺️ Pilih Titik Tujuan di Peta OSM
-</button>
-<div style="font-size:11px;color:#666;margin-bottom:6px;text-align:center;">*Ketuk tombol biru di atas untuk membuka peta & menandai titik rumah penerima.</div>
-<div id="jj-info-ongkir" style="font-size:12px;color:#555;background:#fce4ec;padding:8px 10px;border-radius:8px;margin-bottom:12px;">
-  📍 <b>Jarak & Ongkir:</b> Belum dipilih <i>(Tandai titik tujuan di peta untuk cek ongkir)</i>
-</div><div style="background:#f9f9f9;border:1px solid #eee;border-radius:10px;padding:12px;margin-bottom:12px;font-size:13px;"><div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Subtotal Hadiah:</span><b id="jj-subtotal-txt">Rp 0</b></div><div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Ongkir Kejutan:</span><b id="jj-ongkir-txt">Rp 0</b></div><div style="display:flex;justify-content:space-between;border-top:1px dashed #ccc;padding-top:6px;margin-top:6px;font-size:15px;color:#ad1457;"><b>Total Transfer:</b><b id="jj-total-txt">Rp 0</b></div></div><button type="button" id="btn-kirim-jasjut" onclick="kirimOrderJasjut()" style="width:100%;background:#d81b60;color:#fff;border:none;padding:13px;border-radius:10px;font-size:15px;font-weight:bold;">🎁 Pesan Jasjut Sekarang via WhatsApp</button></div></div>
-<!-- HALAMAN JASTAR (JASA ANTAR AKTIF) -->
+    <!-- HALAMAN JASTAR (JASA ANTAR AKTIF) -->
     <div id="halaman-jastar" style="display:none;">
       <button type="button" class="btn-back" onclick="kembaliKeMenuUtama()">⬅️ Kembali ke Beranda</button>
       <div class="form-box" style="border-top:4px solid #1565c0;">
@@ -282,30 +152,6 @@ body.sub-page .container { padding-top: 14px !important; }
         </div>
       </div>
     </div>
-    <!-- BANNER PROMO KONTER DR. JONG CELL -->
-    <div id="banner-promo-konter" style="margin-top:20px;background:#ffffff;border:2px solid #111111;border-radius:16px;padding:14px;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
-      <div style="display:flex;align-items:center;gap:12px;">
-        <img src="/struk-konter.png" alt="Bukti Transaksi" style="filter:blur(2.2px);width:72px;height:122px;object-fit:cover;object-position:top;border-radius:10px;border:1px solid #cbd5e1;flex-shrink:0;">
-        <div style="flex:1;min-width:0;">
-          <span style="display:inline-block;background:#e6ee00;color:#111;font-weight:900;font-size:10px;padding:2px 8px;border-radius:6px;letter-spacing:0.5px;">OFFICIAL KONTER PARTNER</span>
-          <h4 style="margin:4px 0 2px 0;font-size:16px;font-weight:900;color:#111;">DR. JONG CELL</h4>
-          <p style="margin:0;font-size:12px;color:#333;line-height:1.4;">
-            📍 Krapyak, Wedomartani, Ngemplak<br>
-            ⚡ <b>Pulsa • Kuota</b><br>
-            💡 <b>Token Listrik • Transfer Bank</b><br>
-            🧾 Bayar Tagihan (Listrik, PDAM, WiFi, BPJS)
-          </p>
-        </div>
-      </div>
-      <div style="display:flex;gap:8px;margin-top:12px;">
-        <a href="https://wa.me/6285643485704?text=Halo%20Dr.%20Jong%20Cell%2C%20saya%20mau%20transaksi" target="_blank" style="flex:2;text-align:center;background:#111111;color:#e6ee00;text-decoration:none;padding:10px;border-radius:10px;font-weight:bold;font-size:12px;">
-          💬 Chat WA Konter
-        </a>
-        <a href="https://maps.app.goo.gl/sDYBQqSkNYcL9mVz9" target="_blank" style="flex:1;text-align:center;background:#f1f5f9;color:#111;border:1px solid #cbd5e1;text-decoration:none;padding:10px;border-radius:10px;font-weight:bold;font-size:12px;">
-          📍 Lokasi
-        </a>
-      </div>
-    </div>
     </div>
 
     <!-- HALAMAN JASTIP (SEMUA FITUR YANG SUDAH DIBUAT) -->
@@ -324,12 +170,23 @@ body.sub-page .container { padding-top: 14px !important; }
       <div id="daftar-menu"></div>
     </div>
 
-    <!-- RINGKASAN KERANJANG & FORM PEMESAN (Muncul setelah pilih warung/request) -->
-    <div id="box-checkout-jastip" style="display:none;">
+    <!-- RINGKASAN KERANJANG & FORM PEMESAN -->
+    <div class="ringkasan" id="info-ongkir">Subtotal Menu: <b>Rp 0</b> | Ongkir Jastip: <i>Menunggu titik lokasi</i></div>
     <div class="form-box">
-      <label>Nama Pemesan <span style="color:#d32f2f;font-size:11px;font-weight:bold;">*wajib diisi</span></label><input type="text" id="nama" placeholder="Contoh: Mas Budi">
-      <label>Nomor WhatsApp Anda <span style="color:#d32f2f;font-size:11px;font-weight:bold;">*wajib diisi</span></label><input type="tel" id="wa" placeholder="Contoh: 08123456789">
-      <label>Titik Lokasi Pengantaran</label>
+      <label>Nama Pemesan</label><input type="text" id="nama" placeholder="Contoh: Mas Budi">
+      <label>Nomor WhatsApp Anda</label><input type="tel" id="wa" placeholder="Contoh: 08123456789">
+      <label>Titik Lokasi Pengantaran (Akurat via Shareloc WA)</label>
+      <div style="display:flex;gap:8px;margin-top:6px;">
+        <a href="whatsapp://send?phone=6285643485704" style="flex:1;text-align:center;background:#128C7E;color:white;text-decoration:none;padding:12px 8px;border-radius:8px;font-weight:bold;font-size:12px;box-shadow:0 2px 5px rgba(18,140,126,0.3);">
+          💬 1. Kirim Shareloc WA
+        </a>
+        <button type="button" onclick="ambilLokasiDariWA()" style="flex:1;background:#25D366;color:white;border:none;padding:12px 8px;border-radius:8px;font-weight:bold;font-size:12px;cursor:pointer;box-shadow:0 2px 5px rgba(37,211,102,0.3);">
+          🔄 2. Tarik Lokasi dari WA
+        </button>
+      </div>
+      <small style="display:block;color:#555;font-size:11px;margin-top:6px;line-height:1.4;">
+        *<b>Tanpa simpan nomor:</b> Klik <b>1. Kirim Shareloc WA</b> → Tekan ikon <b>Klip (📎) / Lokasi</b> di WA → Kembali ke sini & klik <b>2. Tarik Lokasi dari WA</b>.
+      </small>
       
       <div style="margin-top:10px;margin-bottom:8px;">
         <button type="button" onclick="window.bukaModalPetaAntar()" style="width:100%;background:#1565c0;color:#fff;border:none;padding:12px;border-radius:8px;font-weight:bold;font-size:13px;cursor:pointer;box-shadow:0 2px 6px rgba(21,101,192,0.3);">
@@ -339,13 +196,10 @@ body.sub-page .container { padding-top: 14px !important; }
       </div>
       <input type="text" id="input-link-maps" placeholder="Atau tempel link/koordinat Maps manual di sini..." oninput="cekLinkMaps(this.value)">
       <div id="box-jarak" style="background:#e3f2fd;padding:10px;border-radius:8px;margin-top:8px;font-size:13px;color:#0d47a1;">
-        📍 <b>Jarak & Ongkir:</b> Belum dipilih <i>(Tandai titik rumah di peta untuk cek ongkir)</i>
+        📍 <b>Jarak & Ongkir:</b> Belum ditarik <i>(Tarik titik lokasi untuk cek ongkir)</i>
       </div>
-      <label>Detail Alamat / Patokan Rumah <span style="color:#d32f2f;font-size:11px;font-weight:bold;">*wajib diisi</span></label><textarea id="alamat" rows="2" placeholder="Contoh: Rumah pagar hitam sebelah masjid"></textarea>
+      <label>Detail Alamat / Patokan Rumah</label><textarea id="alamat" rows="2" placeholder="Contoh: Rumah pagar hitam sebelah masjid"></textarea>
     </div>
-      <div class="ringkasan" id="info-ongkir" style="margin-top:12px;margin-bottom:10px;">Subtotal Menu: <b>Rp 0</b> | Ongkir Jastip: <i>Menunggu titik lokasi</i></div>
-      <button class="btn-pesan" id="tombol-pesan" onclick="kirimPesanan()">Pesan Jastip (Rp 0)</button>
-    </div><!-- tutup box-checkout-jastip -->
   
   <!-- MODAL PILIH VARIAN MENU -->
   <div id="modal-varian" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:2000;align-items:flex-end;justify-content:center;">
@@ -385,7 +239,7 @@ body.sub-page .container { padding-top: 14px !important; }
     </div>
   </div>
 
-  
+  <button class="btn-pesan" id="tombol-pesan" onclick="kirimPesanan()">Pesan Jastip (Rp 0)</button>
   <script>
     var petaMiniObj = null;
     let linkMaps = "";
@@ -394,7 +248,7 @@ body.sub-page .container { padding-top: 14px !important; }
     let dataMenu = [];
     let ongkirAktif = 0;
     let lokasiSudahDicek = false;
-    let infoJarakTeks = "Belum dipilih";
+    let infoJarakTeks = "Estimasi Dekat (Belum ditarik dari WA)";
     let timerMaps = null;
     let keranjang = {};
     let warungAktif = "";
@@ -467,7 +321,6 @@ body.sub-page .container { padding-top: 14px !important; }
 
     function bukaWarungCustom() {
       warungAktif = "__CUSTOM__";
-      document.getElementById("box-checkout-jastip").style.display = "block";
       document.getElementById("view-warung").style.display = "none";
       document.getElementById("view-menu").style.display = "block";
       document.getElementById("header-warung-aktif").innerHTML = `<h3>➕ Request Warung / Toko Lain</h3><small>Ketuk titik lokasi warung di peta (Radius 1 KM) atau tempel link Maps</small>`;
@@ -490,31 +343,13 @@ body.sub-page .container { padding-top: 14px !important; }
         list.forEach(w => {
           L.circleMarker([w.lat, w.lng], { radius: 7, color: "#e53935", fillColor: "#ff5252", fillOpacity: 0.9 }).addTo(petaWarungObj)
             .bindPopup(`<b>🏪 ${w.nama}</b><br><button type="button" onclick="pilihTitikPeta(${w.lat},${w.lng},'${w.nama.replace(/'/g,"\'")}')" style="margin-top:4px;background:#25D366;color:#fff;border:none;padding:4px 8px;border-radius:4px;font-size:11px;">Pilih Warung Ini</button>`)
-            .bindTooltip(`🏪 ${w.nama}`, { permanent: true, direction: "top", offset: [0, -8], interactive: true })
-            .on("tooltipclick", function() { this.openPopup(); });
+            .bindTooltip(`🏪 ${w.nama}`, { permanent: true, direction: "top", offset: [0, -8] });
         });
       }).catch(() => {});
 
       petaWarungObj.on("click", function(e) {
         pilihTitikPeta(e.latlng.lat, e.latlng.lng, "");
       });
-
-      // Langsung munculkan Pin Ungu di titik awal & otomatis pindah ke lokasi GPS customer
-      pilihTitikPeta(lat0, lng0, "");
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          function(pos) {
-            const uLat = pos.coords.latitude;
-            const uLng = pos.coords.longitude;
-            if (petaWarungObj) {
-              petaWarungObj.setView([uLat, uLng], 16);
-              pilihTitikPeta(uLat, uLng, "");
-            }
-          },
-          function() {},
-          { enableHighAccuracy: true, timeout: 8000 }
-        );
-      }
     }
 
     let petaSedangFullscreen = false;
@@ -637,20 +472,8 @@ body.sub-page .container { padding-top: 14px !important; }
     setTimeout(deteksiTitikBiruUser, 800);
 
     window.addEventListener("popstate", function() {
-      if (petaSedangFullscreen) tutupPetaSekarang(); const wpc = document.getElementById('wadah-peta-custom'); if (wpc) wpc.style.display = 'none';
+      if (petaSedangFullscreen) tutupPetaSekarang();
     });
-
-    function simpanPinUnguDanTutup() {
-      const inpPop = document.getElementById("popup-input-nama-warung");
-      const inpForm = document.getElementById("cust-nama-warung");
-      if (inpPop && inpForm && inpPop.value.trim()) {
-        inpForm.value = inpPop.value.trim();
-        inpForm.dataset.dariPinMerah = "0";
-      }
-      if (typeof tutupPetaSekarang === "function") tutupPetaSekarang();
-      const wpc = document.getElementById("wadah-peta-custom");
-      if (wpc) wpc.style.display = "none";
-    }
 
     function pilihTitikPeta(lat, lng, namaOtomatis) {
       const latF = parseFloat(lat).toFixed(6);
@@ -660,42 +483,26 @@ body.sub-page .container { padding-top: 14px !important; }
       const btnMaps = document.getElementById("btn-buka-maps-cust");
       if (inpLink) inpLink.value = latF + "," + lngF;
       if (btnMaps) btnMaps.href = "https://www.google.com/maps/search/?api=1&query=" + latF + "," + lngF;
-
-      if (namaOtomatis) {
-        if (inpNama) {
-          inpNama.value = namaOtomatis;
-          inpNama.dataset.dariPinMerah = "1";
-        }
-        setTimeout(() => {
-          tutupPetaSekarang();
-          const wpc = document.getElementById("wadah-peta-custom");
-          if (wpc) wpc.style.display = "none";
-        }, 300);
-        return;
+      if (namaOtomatis && inpNama) {
+        inpNama.value = namaOtomatis;
+      } else if (inpNama) {
+        inpNama.value = "⏳ Mencari nama warung...";
+        fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=" + latF + "&lon=" + lngF + "&zoom=18&addressdetails=1")
+          .then(r => r.json())
+          .then(d => {
+            const a = d.address || {};
+            const namaDeteksi = d.name || a.amenity || a.shop || a.restaurant || a.cafe || a.fast_food || (a.road ? "Warung di " + a.road : "");
+            inpNama.value = namaDeteksi;
+          })
+          .catch(() => { inpNama.value = ""; });
       }
-
-      if (inpNama && inpNama.dataset.dariPinMerah === "1") {
-        inpNama.value = "";
-        inpNama.dataset.dariPinMerah = "0";
-      }
-
       if (petaWarungObj) {
         if (markerWarungObj) petaWarungObj.removeLayer(markerWarungObj);
-        const ikonPinUngu = L.divIcon({
-          html: "<div style=\"width:44px;height:44px;filter:drop-shadow(0 3px 5px rgba(0,0,0,0.5));cursor:grab;user-select:none;\"><svg viewBox=\"0 0 24 24\" width=\"44\" height=\"44\"><path fill=\"#8e24aa\" stroke=\"#ffffff\" stroke-width=\"1.5\" d=\"M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z\"/><circle cx=\"12\" cy=\"9\" r=\"3.2\" fill=\"#ffffff\"/></svg></div>",
-          className: "",
-          iconSize: new Array(44, 44),
-          iconAnchor: new Array(22, 42),
-          popupAnchor: new Array(0, -38)
-        });
-        markerWarungObj = L.marker([latF, lngF], { draggable: true, icon: ikonPinUngu }).addTo(petaWarungObj)
-          .bindPopup("<div style=\"text-align:center;min-width:210px;\"><b>🟣 Perkiraan Lokasi Warung</b><br><small style=\"color:#333;display:block;margin:4px 0 6px;line-height:1.35;\">Silahkan klik nama warung🔴 jika sudah tersedia. Jika belum, silahkan geser pin ungu sesuai lokasi warung/toko dan tulis manual nama warung di bawah ini:</small><input type=\"text\" id=\"popup-input-nama-warung\" placeholder=\"Ketik nama warung/toko...\" ontouchstart=\"event.stopPropagation()\" onmousedown=\"event.stopPropagation()\" onclick=\"event.stopPropagation()\" oninput=\"const f=document.getElementById('cust-nama-warung');if(f)f.value=this.value;\" style=\"width:100%;padding:7px 8px;border:1.5px solid #8e24aa;border-radius:6px;font-size:12px;box-sizing:border-box;margin-bottom:6px;\"><button type=\"button\" ontouchend=\"event.stopPropagation();simpanPinUnguDanTutup();\" onmousedown=\"event.stopPropagation();simpanPinUnguDanTutup();\" onclick=\"event.stopPropagation();simpanPinUnguDanTutup();\" style=\"width:100%;background:#25D366;color:#fff;border:none;padding:8px 12px;border-radius:6px;font-weight:bold;font-size:12px;\">✅ Pakai Titik Ini & Tutup</button></div>")
-          .openPopup();
-        markerWarungObj.on("dragend", function() {
-          const p = markerWarungObj.getLatLng();
-          pilihTitikPeta(p.lat, p.lng, "");
-        });
+        markerWarungObj = L.marker([latF, lngF]).addTo(petaWarungObj).bindPopup("<div style='text-align:center;'><b>✅ Titik Warung Dipilih</b><br><small>" + latF + ", " + lngF + "</small><br><button type='button' ontouchend='event.stopPropagation();tutupPetaSekarang()' onmousedown='event.stopPropagation();tutupPetaSekarang()' onclick='event.stopPropagation();tutupPetaSekarang()' style='margin-top:6px;background:#25D366;color:#fff;border:none;padding:6px 12px;border-radius:6px;font-weight:bold;font-size:12px;'>Pakai Titik Ini & Tutup</button></div>").openPopup();
       }
+      setTimeout(() => {
+        tutupPetaSekarang();
+      }, 350);
     }
 
     function renderFormWarungCustom() {
@@ -709,12 +516,12 @@ body.sub-page .container { padding-top: 14px !important; }
       }
       wadah.innerHTML = `
         <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:14px;margin-top:10px;">
-          <div style="margin-bottom:12px;">
-            <label style="font-weight:bold;font-size:13px;display:block;margin-bottom:6px;">Lokasi Warung / Toko</label>
-            <button type="button" onclick="document.getElementById('wadah-peta-custom').style.display='block'; togglePetaFullscreen(true);" style="width:100%;background:#1565c0;color:#fff;border:none;padding:12px;border-radius:8px;font-weight:bold;font-size:13px;cursor:pointer;box-shadow:0 2px 6px rgba(21,101,192,0.3);">
-              🗺️ Pilih Warung atau Lokasi Warung di Peta OSM
-            </button>
-            <div id="wadah-peta-custom" style="display:none;position:relative;">
+          <div style="margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <label style="font-weight:bold;font-size:13px;">🗺️ Ketuk Titik Warung di Peta:</label>
+              <button type="button" onclick="togglePetaFullscreen(true)" style="background:#1565c0;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:bold;cursor:pointer;">⛶ Perbesar Peta</button>
+            </div>
+            <div id="wadah-peta-custom" style="position:relative;">
               <div id="peta-warung-custom" style="height:270px;width:100%;border-radius:10px;border:1.5px solid #25D366;z-index:1;"></div>
               <button type="button" id="btn-tutup-peta-fs" onclick="tutupPetaSekarang()" style="display:none;position:fixed;top:16px;right:16px;z-index:999999;background:#25D366;color:#fff;border:2px solid #fff;padding:12px 18px;border-radius:12px;font-weight:bold;font-size:14px;box-shadow:0 4px 15px rgba(0,0,0,0.45);">✅ Konfirmasi & Tutup Peta</button>
             </div>
@@ -722,21 +529,20 @@ body.sub-page .container { padding-top: 14px !important; }
           </div>
           <label style="font-weight:bold;font-size:13px;">1. Nama Warung / Toko *</label>
           <input type="text" id="cust-nama-warung" value="${warungCustom.nama}" placeholder="Contoh: Bakmi Jawa Rahayu" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin:4px 0 10px;box-sizing:border-box;">
-          <label style="font-weight:bold;font-size:13px;">2. Link Google Maps Warung *</label>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label style="font-weight:bold;font-size:13px;">2. Link Google Maps Warung *</label>
+            <a id="btn-buka-maps-cust" href="https://www.google.com/maps/search/?api=1&query=-7.728562,110.416312" target="_blank" style="font-size:11px;background:#e3f2fd;color:#1565c0;padding:3px 8px;border-radius:6px;text-decoration:none;font-weight:bold;">🗺️ Buka Maps</a>
+          </div>
           <input type="text" id="cust-link-maps" value="${warungCustom.linkMaps}" placeholder="Tempel link Share Google Maps warung..." style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin:4px 0 10px;box-sizing:border-box;">
           <label style="font-weight:bold;font-size:13px;">3. Nama Menu / Pesanan *</label>
-          <textarea id="cust-nama-menu" rows="5" placeholder="Silakan tulis bebas sedetail mungkin sesuai yg di jual contoh:
-Sabun mandi cair nuvo 450ml 1 bungkus
-Indomie goreng 3bungkus
-Mie ayam 2 porsi
-Es teh 3" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin:4px 0 10px;box-sizing:border-box;font-family:inherit;line-height:1.4;"></textarea>
-          <div style="margin-bottom:12px;">
-            <label style="font-weight:bold;font-size:13px;">4. Estimasi Harga (Rp) *</label>
-            <input type="number" id="cust-harga" placeholder="Contoh: 20000" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin-top:4px;box-sizing:border-box;">
+          <input type="text" id="cust-nama-menu" placeholder="Contoh: Bakmi Godog Pedas 1 porsi" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin:4px 0 10px;box-sizing:border-box;">
+          <div style="display:flex;gap:8px;margin-bottom:12px;">
+            <div style="flex:2;"><label style="font-weight:bold;font-size:12px;">Estimasi Harga (Rp) *</label><input type="number" id="cust-harga" placeholder="20000" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin-top:4px;box-sizing:border-box;"></div>
+            <div style="flex:1;"><label style="font-weight:bold;font-size:12px;">Qty</label><input type="number" id="cust-qty" value="1" min="1" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin-top:4px;box-sizing:border-box;"></div>
           </div>
           <button type="button" onclick="tambahItemCustom()" style="width:100%;background:#25D366;color:white;border:none;padding:12px;border-radius:8px;font-weight:bold;font-size:14px;">➕ Masukkan ke Titipan</button>
         </div>
-        ${listHtml ? `<div style="margin-top:12px;"><div style="background:#fff3e0;color:#e65100;padding:8px 12px;border-radius:8px;font-size:13px;font-weight:bold;margin-bottom:8px;border:1px solid #ffe0b2;">🏪 Warung Custom (${warungCustom.nama})</div>${listHtml}</div>` : ""}`;
+        <div style="margin-top:12px;">${listHtml}</div>`;
     }
 
     function tambahItemCustom() {
@@ -744,7 +550,7 @@ Es teh 3" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px
       const linkW = document.getElementById("cust-link-maps").value.trim();
       const namaM = document.getElementById("cust-nama-menu").value.trim();
       const harga = parseInt(document.getElementById("cust-harga").value) || 0;
-      const qty = 1;
+      const qty = parseInt(document.getElementById("cust-qty").value) || 1;
       if (!namaW) return alert("Isi Nama Warung dulu!");
       if (!linkW || (!linkW.includes("http") && !linkW.match(/-?\d+\.\d+\s*,\s*-?\d+\.\d+/))) return alert("Wajib tempel Link Google Maps warung!");
       if (!namaM) return alert("Isi nama menu yang dititip!");
@@ -753,7 +559,7 @@ Es teh 3" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px
       keranjang["CUSTOM_" + Date.now()] = { warung: namaW, namaAsli: namaM, harga: harga, modal: harga, qty: qty, isCustom: true, linkMapsWarung: linkW };
       lokasiSudahDicek = false; ongkirAktif = 0;
       const box = document.getElementById("box-jarak");
-      if (box) { box.style.background = "#e3f2fd"; box.style.color = "#0d47a1"; box.innerHTML = "📍 <b>Jarak & Ongkir:</b> Belum dipilih <i>(Tandai titik rumah di peta untuk cek ongkir)</i>"; }
+      if (box) { box.style.background = "#fff3e0"; box.style.color = "#e65100"; box.innerHTML = "📍 <b>Warung Custom (" + namaW + "):</b> Silakan tarik/tempel lokasi Anda untuk cek ongkir dari warung ini."; }
       renderFormWarungCustom(); hitungTotal();
     }
 
@@ -761,7 +567,6 @@ Es teh 3" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px
 
     function bukaWarung(namaWarung) {
       warungAktif = namaWarung;
-      document.getElementById("box-checkout-jastip").style.display = "block";
       const infoW = daftarWarung.find(w => w.nama === namaWarung);
       document.getElementById("view-warung").style.display = "none";
       document.getElementById("view-menu").style.display = "block";
@@ -773,7 +578,6 @@ Es teh 3" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px
 
     function kembaliKeWarung() {
       warungAktif = "";
-      document.getElementById("box-checkout-jastip").style.display = "none";
       document.getElementById("view-menu").style.display = "none";
       document.getElementById("view-warung").style.display = "block";
       
@@ -1018,26 +822,6 @@ Es teh 3" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px
     }
 
     async function kirimPesanan() {
-      const elNama = document.getElementById("nama");
-      const elWa = document.getElementById("wa");
-      const elAlamat = document.getElementById("alamat");
-      [elNama, elWa, elAlamat].forEach(el => { if (el) el.style.borderColor = ""; });
-
-      if (!elNama || !elNama.value.trim()) {
-        alert("⚠️ Nama Pemesan wajib diisi terlebih dahulu!");
-        if (elNama) { elNama.style.borderColor = "#d32f2f"; elNama.focus(); }
-        return;
-      }
-      if (!elWa || !elWa.value.trim()) {
-        alert("⚠️ Nomor WhatsApp Anda wajib diisi agar kurir bisa menghubungi Anda!");
-        if (elWa) { elWa.style.borderColor = "#d32f2f"; elWa.focus(); }
-        return;
-      }
-      if (!elAlamat || !elAlamat.value.trim()) {
-        alert("⚠️ Detail Alamat / Patokan Rumah wajib diisi agar kurir tidak nyasar!");
-        if (elAlamat) { elAlamat.style.borderColor = "#d32f2f"; elAlamat.focus(); }
-        return;
-      }
       const nama = document.getElementById("nama").value.trim();
       const waPembeli = document.getElementById("wa").value.trim();
       let alamat = document.getElementById("alamat").value.trim();
@@ -1062,7 +846,6 @@ Es teh 3" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px
       if (subtotalJual === 0) return alert("Pilih minimal 1 menu dulu!");
       if (!nama || !waPembeli || !alamat) return alert("Lengkapi Nama, Nomor WA, dan Alamat!");
       if (!lokasiSudahDicek) return alert("Silakan tarik atau tempel titik lokasi Google Maps dulu untuk menghitung ongkir!");
-      if (!(await window.pastikanWaTerverifikasi(waPembeli))) return;
 
       const totalCuanMenu = subtotalJual - totalModal;
       const totalBayar = subtotalJual + ongkir;
@@ -1104,7 +887,7 @@ Es teh 3" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px
     fetch("/api/katalog")
       .then(r => r.json())
       .then(d => {
-        daftarWarung = (d.warung || []).filter(w => !(w.nama || "").toLowerCase().includes("jasjut"));
+        daftarWarung = d.warung || [];
         dataMenu = d.menu || [];
         renderDaftarWarung();
       })
@@ -1122,7 +905,7 @@ Es teh 3" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px
       const pin = prompt("Masukkan PIN Admin:");
       if (pin === "1234") {
         sessionStorage.setItem("admin_ok", "1");
-        window.location.href = "/admin.html?v=" + Date.now();
+        window.location.href = "/admin.html";
       } else if (pin !== null) {
         alert("❌ PIN Salah!");
       }
@@ -1187,14 +970,7 @@ document.addEventListener("DOMContentLoaded", function() {
         weight: 2
       }).addTo(petaAntarObj);
 
-      const ikonWarung = L.divIcon({
-        html: "<div style=\"font-size:30px;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.45));user-select:none;\">🏪</div>",
-        className: "",
-        iconSize: new Array(32, 32),
-        iconAnchor: new Array(16, 30),
-        popupAnchor: new Array(0, -26)
-      });
-      markerWarungPusat = L.marker([lat, lng], { icon: ikonWarung }).addTo(petaAntarObj)
+      markerWarungPusat = L.marker([lat, lng]).addTo(petaAntarObj)
         .bindPopup("<b>🏪 " + nama + "</b><br><small>Titik awal pengantaran</small>");
     }
 
@@ -1287,15 +1063,8 @@ document.addEventListener("DOMContentLoaded", function() {
 
       if (petaAntarObj && typeof L !== "undefined") {
         if (markerAntarObj) petaAntarObj.removeLayer(markerAntarObj);
-        const ikonPinRumah = L.divIcon({
-          html: "<div style=\"font-size:44px;line-height:1;text-align:center;filter:drop-shadow(0 3px 5px rgba(0,0,0,0.5));user-select:none;cursor:grab;\">📍</div>",
-          className: "",
-          iconSize: new Array(44, 44),
-          iconAnchor: new Array(22, 42),
-          popupAnchor: new Array(0, -38)
-        });
-        markerAntarObj = L.marker([latF, lngF], { draggable: true, icon: ikonPinRumah }).addTo(petaAntarObj)
-          .bindPopup("<b>🏠 Titik Rumah Anda</b><br><small>Tekan & geser 📍 sesuaikan lokasi Anda, lalu tekan <b>Pakai Titik Ini & Tutup Peta</b></small>").openPopup();
+        markerAntarObj = L.marker([latF, lngF], { draggable: true }).addTo(petaAntarObj)
+          .bindPopup("<b>🏠 Titik Rumah Anda</b><br><small>Geser pin ini jika kurang pas</small>").openPopup();
         markerAntarObj.on("dragend", function() {
           const p = markerAntarObj.getLatLng();
           pilihTitikAntarOSM(p.lat, p.lng);
@@ -1339,7 +1108,7 @@ document.addEventListener("DOMContentLoaded", function() {
 </script>
 
 <script id="script-nav-utama">
-window.bukaLayananJastip = async function() { document.body.classList.add("sub-page");
+window.bukaLayananJastip = async function() {
   try {
     const r = await fetch('/api/status-kurir?t=' + Date.now());
     const d = await r.json();
@@ -1358,7 +1127,7 @@ window.bukaLayananJastip = async function() { document.body.classList.add("sub-p
     document.getElementById('modal-kurir-sibuk').style.setProperty('display', 'flex', 'important');
     return;
   }
-  document.getElementById('halaman-utama-layanan').style.display = 'none'; const bp = document.getElementById('banner-promo-konter'); if (bp) bp.style.display = 'none';
+  document.getElementById('halaman-utama-layanan').style.display = 'none';
   document.getElementById('halaman-jastar').style.display = 'none';
   document.getElementById('halaman-jastip').style.display = 'block';
   const btnPesan = document.getElementById('tombol-pesan');
@@ -1366,7 +1135,7 @@ window.bukaLayananJastip = async function() { document.body.classList.add("sub-p
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
-window.bukaLayananJastar = function(){document.body.classList.add("sub-page");};window._oldBukaJastar = function() {
+window.bukaLayananJastar = function() {
   tampilkanInfoJastarDev(); return;
   document.getElementById('halaman-utama-layanan').style.display = 'none';
   document.getElementById('halaman-jastip').style.display = 'none';
@@ -1379,7 +1148,7 @@ window.bukaLayananJastar = function(){document.body.classList.add("sub-page");};
 window.kembaliKeMenuUtama = function() {
   document.getElementById('halaman-jastip').style.display = 'none';
   document.getElementById('halaman-jastar').style.display = 'none';
-  document.getElementById('halaman-utama-layanan').style.display = 'block'; const bp = document.getElementById('banner-promo-konter'); if (bp) bp.style.display = 'block';
+  document.getElementById('halaman-utama-layanan').style.display = 'block';
   const btnPesan = document.getElementById('tombol-pesan');
   if (btnPesan) btnPesan.style.display = 'none';
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1524,7 +1293,6 @@ window.kirimOrderJastar = async function() {
   if (!payload.alamatJemput || !payload.linkMapsJemput) return alert('Lengkapi Alamat & Titik Peta Jemput!');
   if (!payload.alamatAntar || !payload.linkMapsAntar) return alert('Lengkapi Alamat & Titik Peta Antar!');
   if (!jastarSiapKirim || !jastarOngkir) return alert('Pastikan ongkir sudah muncul!');
-  if (!(await window.pastikanWaTerverifikasi(payload.waPengirim))) return;
 
   const btn = document.getElementById('btn-kirim-jastar');
   btn.disabled = true; btn.textContent = '⏳ Mengirim Order...';
@@ -1587,368 +1355,5 @@ window.tampilkanBuktiOrder = function(kode, namaPemesan, totalCod) {
 };
 </script>
 
-
-<script id="script-tampil-order-proses">
-(function() {
-  function buatKartuOrderProses(order) {
-    if (!order) return "";
-    return `
-      <div style="background:#fff8e1;border:1.5px solid #ffb300;border-radius:12px;padding:12px;margin:12px 0;text-align:left;color:#333;font-size:13px;line-height:1.45;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <span style="background:#ff8f00;color:#fff;font-weight:bold;padding:2px 8px;border-radius:6px;font-size:11px;">⏳ SEDANG DIPROSES</span>
-          <strong style="color:#e65100;">${order.kodeOrder || ""}</strong>
-        </div>
-        <div><strong>Pemesan:</strong> ${order.nama || "-"}</div>
-        <div><strong>Layanan:</strong> ${order.layanan || "Jastip"}</div>
-        <div><strong>Pesanan:</strong> ${order.rincian || "-"}</div>
-        <div><strong>Tujuan:</strong> ${order.alamat || "-"}</div>
-        <div style="margin-top:4px;color:#2e7d32;font-weight:bold;">Total: Rp ${Number(order.totalBayar || 0).toLocaleString("id-ID")}</div>
-      </div>
-    `;
-  }
-
-  async function segarkanInfoOrderAktif() {
-    try {
-      const r = await fetch("/api/status-kurir?t=" + Date.now());
-      const d = await r.json();
-      if (!d || !d.ok) return;
-
-      window.kurirSedangSibuk = !!d.sibuk;
-
-      // 1. Tampilkan banner terkunci di halaman utama
-      const halUtama = document.getElementById("halaman-utama-layanan");
-      if (halUtama) {
-        let boxBanner = document.getElementById("banner-order-proses-utama");
-        if (!boxBanner) {
-          boxBanner = document.createElement("div");
-          boxBanner.id = "banner-order-proses-utama";
-          halUtama.insertBefore(boxBanner, halUtama.firstChild);
-        }
-        if (d.sibuk) {
-          boxBanner.style.display = "block";
-          boxBanner.innerHTML = `
-            <div style="background:#ffebee;border:2px solid #ef5350;border-radius:14px;padding:14px;margin-bottom:14px;text-align:center;">
-              <div style="font-weight:bold;color:#c62828;font-size:15px;">🔒 Layanan Sedang Terkunci (Kurir Sibuk)</div>
-              <div style="font-size:12px;color:#555;margin-top:4px;">Kurir sedang mengantarkan pesanan aktif di bawah ini. Layanan otomatis terbuka kembali setelah pesanan selesai.</div>
-              ${buatKartuOrderProses(d.orderAktif)}
-            </div>
-          `;
-        } else {
-          boxBanner.style.display = "none";
-          boxBanner.innerHTML = "";
-        }
-      }
-
-      // 2. Sisipkan detail order ke dalam #modal-kurir-sibuk
-      const modalSibuk = document.getElementById("modal-kurir-sibuk");
-      if (modalSibuk) {
-        const innerCard = modalSibuk.firstElementChild || modalSibuk;
-        let boxModal = document.getElementById("detail-order-modal-sibuk");
-        if (!boxModal) {
-          boxModal = document.createElement("div");
-          boxModal.id = "detail-order-modal-sibuk";
-          const btnTutup = innerCard.querySelector("button");
-          if (btnTutup) innerCard.insertBefore(boxModal, btnTutup);
-          else innerCard.appendChild(boxModal);
-        }
-        boxModal.innerHTML = d.sibuk ? buatKartuOrderProses(d.orderAktif) : "";
-      }
-    } catch (e) {}
-  }
-
-  document.addEventListener("DOMContentLoaded", () => {
-    segarkanInfoOrderAktif();
-    setInterval(segarkanInfoOrderAktif, 5000);
-  });
-})();
-</script>
-
-
-<script>
-(function() {
-  let tapCount = 0;
-  let tapTimer = null;
-  document.addEventListener("click", function(e) {
-    if (e.target && e.target.closest(".hero")) {
-      tapCount++;
-      clearTimeout(tapTimer);
-      tapTimer = setTimeout(function() { tapCount = 0; }, 2000);
-      if (tapCount >= 3) {
-        tapCount = 0;
-        if (typeof bukaAdmin === "function") {
-          bukaAdmin();
-        } else {
-          window.location.href = "/admin.html";
-        }
-      }
-    }
-  });
-})();
-</script>
-
-
-<div id="modal-otp-wa" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:100000;align-items:center;justify-content:center;padding:20px;">
-  <div style="background:#fff;max-width:340px;width:100%;border-radius:16px;padding:22px 18px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,0.35);font-family:sans-serif;">
-    <div style="font-size:38px;margin-bottom:6px;">🔐📱</div>
-    <h3 style="margin:0 0 6px 0;color:#2e7d32;font-size:17px;">Verifikasi WhatsApp</h3>
-    <p id="otp-desc" style="margin:0 0 14px 0;font-size:13px;color:#555;line-height:1.45;">
-      Masukkan 4 digit kode OTP yang dikirim ke WhatsApp Anda:
-    </p>
-    <input type="tel" id="input-kode-otp" maxlength="4" placeholder="• • • •" style="width:160px;text-align:center;font-size:24px;font-weight:bold;letter-spacing:8px;padding:10px;border:2px solid #25D366;border-radius:10px;outline:none;margin-bottom:14px;">
-    <div id="otp-error-msg" style="color:#d32f2f;font-size:12px;margin-bottom:10px;display:none;"></div>
-    <div style="display:flex;gap:8px;justify-content:center;">
-      <button type="button" id="btn-batal-otp" style="flex:1;background:#eee;color:#333;border:none;padding:11px;border-radius:10px;font-weight:bold;font-size:13px;cursor:pointer;">Batal</button>
-      <button type="button" id="btn-konfirmasi-otp" style="flex:1;background:#25D366;color:#fff;border:none;padding:11px;border-radius:10px;font-weight:bold;font-size:13px;cursor:pointer;">Verifikasi</button>
-    </div>
-  </div>
-</div>
-
-<script>
-window.pastikanWaTerverifikasi = async function(rawWa) {
-  let clean = String(rawWa || "").replace(/[^0-9]/g, "");
-  if (clean.startsWith("08")) clean = "62" + clean.slice(1);
-  if (!/^628[1-9][0-9]{7,10}$/.test(clean) || /(\d)\1{5,}/.test(clean) || "0123456789012345".includes(clean.slice(3))) {
-    alert("⚠️ Nomor WhatsApp tidak valid! Gunakan format 08... atau 628... yang aktif.");
-    return false;
-  }
-
-  const saved = localStorage.getItem("jastip_verified_wa");
-  if (saved === clean) return true;
-
-  const reqRes = await fetch("/api/request-otp", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ phone: clean })
-  });
-  const reqData = await reqRes.json();
-  if (!reqData.ok) {
-    alert("⚠️ " + (reqData.pesan || "Gagal meminta kode OTP."));
-    return false;
-  }
-
-  return new Promise((resolve) => {
-    const modal = document.getElementById("modal-otp-wa");
-    const input = document.getElementById("input-kode-otp");
-    const errBox = document.getElementById("otp-error-msg");
-    const btnOk = document.getElementById("btn-konfirmasi-otp");
-    const btnBatal = document.getElementById("btn-batal-otp");
-
-    document.getElementById("otp-desc").innerHTML = "Kode OTP 4 digit telah dikirim ke WA <b>" + rawWa + "</b>.<br>Masukkan kode untuk melanjutkan pesanan:";
-    input.value = "";
-    errBox.style.display = "none";
-    modal.style.display = "flex";
-    setTimeout(() => input.focus(), 150);
-
-    const tutup = (hasil) => {
-      modal.style.display = "none";
-      btnOk.onclick = null;
-      btnBatal.onclick = null;
-      resolve(hasil);
-    };
-
-    btnBatal.onclick = () => tutup(false);
-
-    btnOk.onclick = async () => {
-      const kode = input.value.trim();
-      if (kode.length !== 4) {
-        errBox.innerText = "Masukkan 4 digit angka OTP!";
-        errBox.style.display = "block";
-        return;
-      }
-      btnOk.disabled = true;
-      btnOk.innerText = "Mengecek...";
-      try {
-        const vRes = await fetch("/api/verify-otp", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ phone: clean, code: kode })
-        });
-        const vData = await vRes.json();
-        if (vData.ok) {
-          localStorage.setItem("jastip_verified_wa", clean);
-          tutup(true);
-        } else {
-          errBox.innerText = vData.pesan || "Kode OTP salah!";
-          errBox.style.display = "block";
-        }
-      } catch (e) {
-        errBox.innerText = "Gagal terhubung ke server.";
-        errBox.style.display = "block";
-      } finally {
-        btnOk.disabled = false;
-        btnOk.innerText = "Verifikasi";
-      }
-    };
-  });
-};
-</script>
-
-<script>window.keranjangJasjut={};window.ongkirJasjutVal=0;window.areaJasjutVal="";window.bukaLayananJasjut=async function(){document.getElementById("halaman-utama-layanan").style.display="none";if(document.getElementById("halaman-jastar"))document.getElementById("halaman-jastar").style.display="none";document.getElementById("halaman-jasjut").style.display="block";document.body.classList.add("sub-page");document.body.classList.add("mode-jasjut");window.scrollTo(0,0);await muatProdukJasjut();};window.tutupLayananJasjut=function(){document.getElementById("halaman-jasjut").style.display="none";document.body.classList.remove("sub-page");document.body.classList.remove("mode-jasjut");if(typeof kembaliKeMenuUtama==="function")kembaliKeMenuUtama();else document.getElementById("halaman-utama-layanan").style.display="block";document.body.classList.remove("sub-page");};window.muatProdukJasjut=async function(){
-    const box=document.getElementById("list-produk-jasjut");
-    try{
-      const res=await fetch("/api/katalog?t="+Date.now());
-      const data=await res.json();
-      window.daftarMenuJasjut=(data.menu||[]).filter(m=>(m.warung||"").toLowerCase().includes("jasjut"));
-      renderProdukJasjut();
-    }catch(e){box.innerHTML="Gagal memuat katalog.";}
-  };
-  window.renderProdukJasjut=function(){
-    const box=document.getElementById("list-produk-jasjut");
-    box.style.display="grid";
-    box.style.gridTemplateColumns="repeat(2, 1fr)";
-    box.style.gap="10px";
-    box.style.maxHeight="520px";
-    const q=(document.getElementById("jj-cari-produk")?.value||"").toLowerCase();
-    const kat=document.getElementById("jj-filter-kat")?.value||"";
-    const items=(window.daftarMenuJasjut||[]).map((item,idx)=>({...item,_idx:idx})).filter(it=>{
-      const cocokNama=!q||it.nama.toLowerCase().includes(q)||(it.deskripsi||"").toLowerCase().includes(q);
-      const cocokKat=!kat||it.kategori===kat;
-      return cocokNama&&cocokKat;
-    });
-    if(!items.length){box.style.display="block";box.innerHTML="<div style='font-size:12px;color:#888;padding:10px;text-align:center;'>Produk tidak ditemukan.</div>";return;}
-    box.innerHTML=items.map(item=>{
-      const idx=item._idx;
-      const src=item.foto?(item.foto.startsWith("/")?item.foto.slice(1):item.foto):"";
-      const namaEsc=(item.nama||"").replace(/"/g,"&quot;").replace(/'/g,"\x27");
-      const deskEsc=(item.deskripsi||"").replace(/"/g,"&quot;").replace(/'/g,"\x27");
-      const imgBlock=src
-        ?`<div onclick="bukaZoomJasjut('${src}','${namaEsc}',${item.harga},'${deskEsc}')" style="width:100%;aspect-ratio:1/1;overflow:hidden;background:#fce4ec;cursor:zoom-in;position:relative;">
-            <img src="${src}" style="width:100%;height:100%;object-fit:cover;display:block;" loading="lazy">
-            <span style="position:absolute;bottom:5px;right:5px;background:rgba(0,0,0,0.55);color:#fff;font-size:10px;padding:2px 6px;border-radius:6px;">🔍 Zoom</span>
-          </div>`
-        :`<div style="width:100%;aspect-ratio:1/1;background:#fce4ec;display:flex;align-items:center;justify-content:center;font-size:42px;">${item.ikon||"🎁"}</div>`;
-      return `<div style="border:1px solid #d7ccc8;border-radius:10px;overflow:hidden;background:#fff;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 2px 5px rgba(0,0,0,0.05);">
-        <div>
-          ${imgBlock}
-          <div style="padding:8px 7px 4px 7px;text-align:center;border-top:1px solid #eee;">
-            <div style="font-weight:bold;font-size:12.5px;color:#222;line-height:1.25;">${item.nama}</div>
-          </div>
-          <div style="padding:4px 7px 8px 7px;text-align:center;border-top:1px solid #f5f5f5;">
-            <div style="font-size:13px;color:#d81b60;font-weight:bold;margin-bottom:3px;">${Number(item.harga).toLocaleString("id-ID")}</div>
-            ${item.deskripsi?`<div style="font-size:10.5px;color:#555;line-height:1.3;">${item.deskripsi}</div>`:""}
-          </div>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:7px;background:#fff8fa;border-top:1px solid #f8bbd0;">
-          <button type="button" onclick="ubahQtyJasjut(${idx},-1)" style="width:28px;height:28px;border-radius:7px;border:1px solid #d81b60;background:#fff;color:#d81b60;font-weight:bold;cursor:pointer;">-</button>
-          <span id="jj-qty-${idx}" style="font-weight:bold;min-width:18px;text-align:center;font-size:13.5px;">${window.keranjangJasjut[idx]||0}</span>
-          <button type="button" onclick="ubahQtyJasjut(${idx},1)" style="width:28px;height:28px;border-radius:7px;border:none;background:#d81b60;color:#fff;font-weight:bold;cursor:pointer;">+</button>
-        </div>
-      </div>`;
-    }).join("");
-    hitungTotalJasjut();
-  };
-  window.ubahQtyJasjut=function(idx,delta){const next=Math.max(0,(window.keranjangJasjut[idx]||0)+delta);window.keranjangJasjut[idx]=next;const el=document.getElementById("jj-qty-"+idx);if(el)el.textContent=next;hitungTotalJasjut();};window.hitungTotalJasjut=function(){let sub=0;(window.daftarMenuJasjut||[]).forEach((item,idx)=>{sub+=(window.keranjangJasjut[idx]||0)*Number(item.harga||0);});document.getElementById("jj-subtotal-txt").textContent="Rp "+sub.toLocaleString("id-ID");document.getElementById("jj-ongkir-txt").textContent="Rp "+(window.ongkirJasjutVal||0).toLocaleString("id-ID");document.getElementById("jj-total-txt").textContent="Rp "+(sub+(window.ongkirJasjutVal||0)).toLocaleString("id-ID");};window.hitungOngkirJasjut = function() {
-  const raw = (document.getElementById("jj-link-maps").value || "").trim();
-  const info = document.getElementById("jj-info-ongkir");
-  const m = raw.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
-  if (!m) {
-    info.innerHTML = "⚠️ Titik koordinat belum terpilih di peta.";
-    return;
-  }
-  const lat2 = parseFloat(m[1]), lng2 = parseFloat(m[2]);
-  const lat1 = -7.728562, lng1 = 110.416312; // Basecamp Wedomartani
-  const R = 6371;
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLon = (lng2 - lng1) * Math.PI / 180;
-  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
-  const jarakLurus = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  const jarakKm = Math.round(jarakLurus * 1.15 * 10) / 10;
-
-  let ongkir = 6000;
-  if (jarakKm <= 2) ongkir = 6000;
-  else if (jarakKm <= 5) ongkir = 6000 + (jarakKm - 2) * 2000;
-  else if (jarakKm <= 10) ongkir = 12000 + (jarakKm - 5) * 1600;
-  else ongkir = 20000 + (jarakKm - 10) * 1700;
-  ongkir = Math.ceil(ongkir / 500) * 500;
-
-  window.ongkirJasjutVal = ongkir;
-  window.areaJasjutVal = jarakKm + " km";
-  document.getElementById("jj-link-maps").value = "https://google.com" + lat2 + "," + lng2;
-  info.innerHTML = "✅ <b>Jarak: " + jarakKm + " km</b> • Ongkir: <b>Rp " + ongkir.toLocaleString("id-ID") + "</b><br><small style=\"color:#666;\">Titik GPS: " + lat2 + ", " + lng2 + "</small>";
-  if (typeof hitungTotalJasjut === "function") hitungTotalJasjut();
-};
-window.kirimOrderJasjut=async function(){const namaPengirim=document.getElementById("jj-nama-pengirim").value.trim(),waPengirim=document.getElementById("jj-wa-pengirim").value.trim(),namaPenerima=document.getElementById("jj-nama-penerima").value.trim(),waPenerima=document.getElementById("jj-wa-penerima").value.trim(),jadwalKirim=document.getElementById("jj-jadwal").value.trim(),kartuUcapan=document.getElementById("jj-ucapan").value.trim(),modeAnonim=document.getElementById("jj-anonim").checked,alamatAntar=document.getElementById("jj-alamat").value.trim(),linkMapsAntar=document.getElementById("jj-link-maps").value.trim(),customReq=document.getElementById("jj-custom-req").value.trim();let listRincian=[],subtotalJual=0,totalModal=0;(window.daftarMenuJasjut||[]).forEach((item,idx)=>{const q=window.keranjangJasjut[idx]||0;if(q>0){listRincian.push(`- ${item.nama} (${q}x) = Rp ${(q*item.harga).toLocaleString("id-ID")}`);subtotalJual+=q*Number(item.harga||0);totalModal+=q*Number(item.modal||0);}});if(customReq)listRincian.push(`- Request: ${customReq}`);if(!listRincian.length)return alert("Pilih minimal 1 paket atau isi request!");if(!namaPengirim||!waPengirim||!namaPenerima||!alamatAntar)return alert("Data Pengirim, Penerima & Alamat wajib diisi!");if(window.ongkirJasjutVal<=0)return alert("Klik Cek Ongkir dulu!");
-  if(typeof window.pastikanWaTerverifikasi==="function"){const okOtp=await window.pastikanWaTerverifikasi(waPengirim);if(!okOtp)return;}
-  const btn=document.getElementById("btn-kirim-jasjut");btn.disabled=true;btn.textContent="⏳ Mengirim...";try{const res=await fetch("/api/pesan-jasjut",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({namaPengirim,waPengirim,namaPenerima,waPenerima,alamatAntar,linkMapsAntar,areaOngkir:window.areaJasjutVal,rincianProduk:listRincian.join("\n"),kartuUcapan,jadwalKirim,modeAnonim,subtotalJual,totalModal,ongkir:window.ongkirJasjutVal,totalBayar:subtotalJual+window.ongkirJasjutVal})});const d=await res.json();if(d.status==="sukses"){
-    const itemPertama=(window.daftarMenuJasjut||[]).find((it,i)=>(window.keranjangJasjut[i]||0)>0);
-    const fotoUtama=itemPertama&&itemPertama.foto?(itemPertama.foto.startsWith("/")?itemPertama.foto:"/"+itemPertama.foto):"";
-    localStorage.setItem("orderan_masuk_terakhir",JSON.stringify({jenis:"Jasjut (Buket & Kado)",ikon:"🎁",foto:fotoUtama,kode:d.kodeOrder,nama:namaPengirim+" → "+namaPenerima,total:"Rp "+(subtotalJual+window.ongkirJasjutVal).toLocaleString("id-ID"),waktu:new Date().toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}));
-    if(typeof tampilkanNotifOrderMasuk==="function")tampilkanNotifOrderMasuk();
-    alert(`✅ Orderan Jasjut (${d.kodeOrder}) berhasil masuk!`);
-    window.keranjangJasjut={};tutupLayananJasjut();
-  }else alert("⚠️ Gagal: "+(d.pesan||"Coba lagi."));}catch(e){alert("⚠️ Error: "+e.message);}finally{btn.disabled=false;btn.textContent="🎁 Pesan Jasjut Sekarang via WhatsApp";}};</script>
-
-<div id="modal-zoom-jasjut" onclick="this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:999999;align-items:center;justify-content:center;padding:16px;flex-direction:column;">
-  <img id="img-zoom-jasjut" src="" style="max-width:100%;max-height:75vh;border-radius:12px;border:2px solid #fff;box-shadow:0 8px 25px rgba(0,0,0,0.5);">
-  <div id="cap-zoom-jasjut" style="color:#fff;text-align:center;margin-top:10px;font-size:13.5px;max-width:90%;line-height:1.4;"></div>
-  <button type="button" style="margin-top:12px;background:#d81b60;color:#fff;border:none;padding:8px 22px;border-radius:20px;font-weight:bold;cursor:pointer;">✕ Tutup Foto</button>
-</div>
-<script>
-window.bukaZoomJasjut = function(src, nama, harga, desk) {
-  document.getElementById("img-zoom-jasjut").src = src;
-  document.getElementById("cap-zoom-jasjut").innerHTML = "<b>" + nama + "</b><br><span style='color:#ff80ab;font-weight:bold;'>Rp " + Number(harga).toLocaleString("id-ID") + "</span>" + (desk ? "<br><small style='color:#eee;'>" + desk + "</small>" : "");
-  document.getElementById("modal-zoom-jasjut").style.display = "flex";
-};
-</script>
-
-<script>
-window.petaUntukJasjut = false;
-window.bukaPetaOSMjasjut = function() {
-  window.petaUntukJasjut = true;
-  if (typeof warungCustom !== "undefined") {
-    window._bakWarungCustom = warungCustom;
-    warungCustom = { nama: "Basecamp Jasjut", linkMaps: "-7.728562, 110.416312" };
-  }
-  if (typeof window.bukaModalPetaAntar === "function") {
-    window.bukaModalPetaAntar();
-  }
-};
-
-setInterval(function() {
-  if (!window.petaUntukJasjut) return;
-  const m = document.getElementById("modal-peta-antar");
-  if (m && m.style.display === "none") {
-    window.petaUntukJasjut = false;
-    if (typeof window._bakWarungCustom !== "undefined") {
-      warungCustom = window._bakWarungCustom;
-    }
-    const valJastip = (document.getElementById("input-link-maps") ? document.getElementById("input-link-maps").value : "").trim();
-    const coord = (typeof koordinatTerpilih !== "undefined" && koordinatTerpilih && koordinatTerpilih.lat)
-      ? (koordinatTerpilih.lat + ", " + koordinatTerpilih.lng)
-      : valJastip;
-    if (coord) {
-      document.getElementById("jj-link-maps").value = coord;
-      if (typeof hitungOngkirJasjut === "function") hitungOngkirJasjut();
-    }
-  }
-}, 400);
-</script>
-<script>
-  const _origJastip = window.bukaLayananJastip;
-  window.bukaLayananJastip = async function() {
-    sessionStorage.setItem("halaman_aktif_web", "jastip");
-    if (_origJastip) await _origJastip();
-  };
-  const _origJasjut = window.bukaLayananJasjut;
-  window.bukaLayananJasjut = async function() {
-    sessionStorage.setItem("halaman_aktif_web", "jasjut");
-    if (_origJasjut) await _origJasjut();
-  };
-  const _origKembali = window.kembaliKeMenuUtama;
-  window.kembaliKeMenuUtama = function() {
-    sessionStorage.removeItem("halaman_aktif_web");
-    if (_origKembali) _origKembali();
-  };
-  const _origTutupJJ = window.tutupLayananJasjut;
-  window.tutupLayananJasjut = function() {
-    sessionStorage.removeItem("halaman_aktif_web");
-    if (_origTutupJJ) _origTutupJJ();
-  };
-  document.addEventListener("DOMContentLoaded", function() {
-    const hal = sessionStorage.getItem("halaman_aktif_web");
-    if (hal === "jasjut" && typeof window.bukaLayananJasjut === "function") window.bukaLayananJasjut();
-    else if (hal === "jastip" && typeof window.bukaLayananJastip === "function") window.bukaLayananJastip();
-  });
-  </script>
 </body>
 </html>
