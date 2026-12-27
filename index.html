@@ -46,7 +46,7 @@
       });
     }
 
-    const fallbackUrl = "https://scientists-titten-flyer-lows.trycloudflare.com";
+    const fallbackUrl = "https://optimal-essays-sussex-half.trycloudflare.com";
 
     function tampilkanIstirahat() {
       document.getElementById("box-loading").style.display = "none";
@@ -56,11 +56,6 @@
     async function cekDanMasuk() {
       try {
         let tujuan = fallbackUrl;
-        try {
-          const rGh = await fetch("https://raw.githubusercontent.com/Tynoewae/Jastip/main/url.json?t=" + Date.now(), { cache: "no-store" });
-          const dGh = await rGh.json();
-          if (dGh && dGh.url) tujuan = dGh.url;
-        } catch (e) {}
 
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 8000);
