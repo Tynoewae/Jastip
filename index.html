@@ -29,7 +29,7 @@
       caches.keys().then(keys => keys.forEach(k => caches.delete(k)));
     }
 
-    const apiUrl = "https://" + "https://github.com" + "/repos/Tynoewae/Jastip/contents/url.json?t=" + Date.now();
+    const apiUrl = "https://api." + "github.com" + "/repos/Tynoewae/Jastip/contents/url.json?t=" + Date.now();
     const cloudFallback = "https://" + "tynoewae.github.io" + "/Jastip-Cloud/?t=" + Date.now();
 
     async function ambilUrlTerbaru() {
