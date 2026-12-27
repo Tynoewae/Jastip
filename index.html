@@ -16,7 +16,7 @@
   <div class="card">
     <div style="font-size:42px;margin-bottom:10px;">🛵💨</div>
     <h3 style="margin:0 0 6px 0;font-size:18px;">Jastip & Jastar Wedomartani</h3>
-    <p style="font-size:13px;color:#666;margin:0;">⏳ Menghubungkan ke layanan...</p>
+    <p id="status" style="font-size:13px;color:#666;margin:0;">⏳ Menghubungkan ke server utama...</p>
   </div>
 
   <script>
@@ -29,31 +29,50 @@
       caches.keys().then(keys => keys.forEach(k => caches.delete(k)));
     }
 
-    const tujuan = "https://outlined-craft-vice-duck.trycloudflare.com";
-    const cloudFallback = "https://" + "tynoewae.github.io/Jastip-Cloud/";
+    const apiUrl = "https://" + "https://github.com" + "/repos/Tynoewae/Jastip/contents/url.json?t=" + Date.now();
+    const cloudFallback = "https://" + "tynoewae.github.io" + "/Jastip-Cloud/?t=" + Date.now();
 
-    async function cekDanMasuk() {
+    async function ambilUrlTerbaru() {
       try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 7000);
-        const res = await fetch(tujuan + "/api/status-kurir?t=" + Date.now(), {
-          mode: "no-cors", cache: "no-store",
-          signal: ctrl.signal
-        });
-        clearTimeout(timer);
-        window.location.replace(tujuan); return;
+        const res = await fetch(apiUrl, { cache: "no-store" });
+        if (!res.ok) throw new Error("Gagal membaca GitHub API");
         const data = await res.json();
-        if (data) {
-          window.location.replace(tujuan);
-        } else {
-          window.location.replace(cloudFallback);
-        }
-      } catch (err) {
-        window.location.replace(cloudFallback);
+        const isiJson = JSON.parse(atob(data.content.replace(/\n/g, "")));
+        return isiJson.url;
+      } catch (e) {
+        return null;
       }
     }
 
-    cekDanMasuk();
+    async function cekDanMasuk(tujuan, percobaan = 1) {
+      if (!tujuan) {
+        window.location.replace(cloudFallback);
+        return;
+      }
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 5000);
+        await fetch(tujuan + "/?ping=" + Date.now(), {
+          mode: "no-cors",
+          cache: "no-store",
+          signal: ctrl.signal
+        });
+        clearTimeout(timer);
+        window.location.replace(tujuan + "/?t=" + Date.now());
+      } catch (err) {
+        if (percobaan < 2) {
+          document.getElementById("status").innerText = "⏳ Menghubungkan ulang ke server...";
+          setTimeout(() => cekDanMasuk(tujuan, percobaan + 1), 1500);
+        } else {
+          window.location.replace(cloudFallback);
+        }
+      }
+    }
+
+    (async () => {
+      const urlAktif = await ambilUrlTerbaru();
+      cekDanMasuk(urlAktif);
+    })();
   </script>
 </body>
 </html>
